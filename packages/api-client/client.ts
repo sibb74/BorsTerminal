@@ -122,8 +122,8 @@ export function createBorsApiClient(config: BorsApiClientConfig = {}) {
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json')
     }
-    if (apiKey && !headers.has('X-API-Key')) {
-      headers.set('X-API-Key', apiKey)
+    if (apiKey && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${apiKey}`)
     }
 
     const fetchInit: RequestInit & { next?: { revalidate?: number | false; tags?: string[] } } = {
@@ -324,12 +324,12 @@ export function buildApiSnippets(
   const fullUrl = `${cleanBase}${normalizedPath}`
 
   const curl = `curl -X GET "${fullUrl}" \\
-  -H "X-API-Key: $BORSAPI_API_KEY" \\
+  -H "Authorization: Bearer $BORSAPI_API_KEY" \\
   -H "Accept: application/json"`
 
   const typescript = `const res = await fetch("${fullUrl}", {
   headers: {
-    "X-API-Key": process.env.BORSAPI_API_KEY!,
+    "Authorization": \`Bearer \${process.env.BORSAPI_API_KEY!}\`,
     "Accept": "application/json",
   },
 });
@@ -343,7 +343,7 @@ console.log(data);`
 
   const tool = mcpToolName || inferMcpTool(normalizedPath)
   const args = buildMcpArgs(normalizedPath)
-  const mcpTool = `// BörsAPI MCP Server (https://borsapi.se/mcp)
+  const mcpTool = `// BörsAPI MCP Server (https://borsapi.se/api/mcp)
 {
   "tool": "${tool}",
   "arguments": ${JSON.stringify(args, null, 2).split('\n').join('\n  ')}

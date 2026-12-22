@@ -150,7 +150,7 @@ export function ByokModal() {
                 htmlFor="byok-api-key-input"
                 className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-terminal-text-secondary"
               >
-                BörsAPI-nyckel (X-API-Key)
+                BörsAPI-nyckel (Authorization: Bearer)
               </label>
               <div className="relative">
                 <input
