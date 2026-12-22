@@ -231,6 +231,28 @@ function ChartTooltip({
   )
 }
 
+function pickDefaultPeriod(quarter: FinancialReport[], annual: FinancialReport[]): PeriodToggle {
+  if (quarter.length > 0) return 'quarter'
+  if (annual.length > 0) return 'year'
+  return 'quarter'
+}
+
+function pickDefaultTab(
+  annual: FinancialReport[],
+  quarter: FinancialReport[],
+  ownership: CompanyFundOwnershipResponse | null,
+  insiders: InsiderTransactionsResponse | null,
+  shorts: CompanyShortPositionsResponse | null,
+  calendar: CompanyCalendarResponse | null
+): TerminalTab {
+  if (annual.length > 0 || quarter.length > 0) return 'reports'
+  if ((ownership?.data?.length ?? 0) > 0) return 'ownership'
+  if ((insiders?.data?.length ?? 0) > 0) return 'insiders'
+  if ((shorts?.data?.length ?? 0) > 0) return 'shorts'
+  if ((calendar?.data?.length ?? 0) > 0) return 'calendar'
+  return 'reports'
+}
+
 export function CompanyTerminalView({
   company,
   annualReports: initialAnnual,
@@ -246,8 +268,12 @@ export function CompanyTerminalView({
   const identifier = company.ticker || company.isin || company.id
   const isSandbox = isSandboxCompany(company.ticker) || isSandboxCompany(company.isin) || isSandboxCompany(company.id)
 
-  const [activeTab, setActiveTab] = useState<TerminalTab>('reports')
-  const [periodMode, setPeriodMode] = useState<PeriodToggle>('quarter')
+  const [activeTab, setActiveTab] = useState<TerminalTab>(() =>
+    pickDefaultTab(initialAnnual, initialQuarter, initialOwnership, initialInsiders, initialShorts, initialCalendar)
+  )
+  const [periodMode, setPeriodMode] = useState<PeriodToggle>(() =>
+    pickDefaultPeriod(initialQuarter, initialAnnual)
+  )
   const [mounted, setMounted] = useState(false)
 
   const [annualReports, setAnnualReports] = useState<FinancialReport[]>(initialAnnual)
@@ -281,6 +307,10 @@ export function CompanyTerminalView({
     setShorts(initialShorts)
     setCalendar(initialCalendar)
     setMetaHeaders(initialMetaHeaders)
+    setActiveTab(
+      pickDefaultTab(initialAnnual, initialQuarter, initialOwnership, initialInsiders, initialShorts, initialCalendar)
+    )
+    setPeriodMode(pickDefaultPeriod(initialQuarter, initialAnnual))
     setUpgradedForKey(null)
     setUpgradeError(null)
   }, [
@@ -693,40 +723,66 @@ export function CompanyTerminalView({
       </header>
 
       {/* Tabs */}
-      <div className="mt-5 flex items-center justify-between gap-2 overflow-x-auto border-b border-terminal-border">
-        <div className="flex items-center gap-1" role="tablist" aria-label="Bolagssektioner">
-          {TABS.map((tab) => {
-            const isActive = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition',
-                  isActive
-                    ? 'border-terminal-emerald text-terminal-text'
-                    : 'border-transparent text-terminal-text-secondary hover:border-zinc-700 hover:text-terminal-text'
-                )}
-              >
-                <kbd
-                  className={cn(
-                    'rounded border px-1 py-0.5 font-mono text-[10px]',
-                    isActive
-                      ? 'border-terminal-emerald/40 bg-terminal-emerald/10 text-terminal-emerald'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-500'
-                  )}
-                >
-                  {tab.keyNum}
-                </kbd>
-                <span>{tab.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      {(() => {
+        const tabCounts: Record<TerminalTab, number> = {
+          reports: annualReports.length + quarterReports.length,
+          ownership: fundOwnership?.pagination?.total ?? fundOwnership?.data?.length ?? 0,
+          insiders: insiders?.pagination?.total ?? insiders?.data?.length ?? 0,
+          shorts: shorts?.pagination?.total ?? shorts?.data?.length ?? 0,
+          calendar: calendar?.total ?? calendar?.data?.length ?? 0,
+        }
+        return (
+          <div className="mt-5 flex items-center justify-between gap-2 overflow-x-auto border-b border-terminal-border">
+            <div className="flex items-center gap-1" role="tablist" aria-label="Bolagssektioner">
+              {TABS.map((tab) => {
+                const isActive = activeTab === tab.id
+                const count = tabCounts[tab.id]
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition',
+                      isActive
+                        ? 'border-terminal-emerald text-terminal-text'
+                        : count === 0
+                          ? 'border-transparent text-terminal-muted opacity-60 hover:border-zinc-700 hover:text-terminal-text-secondary hover:opacity-100'
+                          : 'border-transparent text-terminal-text-secondary hover:border-zinc-700 hover:text-terminal-text'
+                    )}
+                  >
+                    <kbd
+                      className={cn(
+                        'rounded border px-1 py-0.5 font-mono text-[10px]',
+                        isActive
+                          ? 'border-terminal-emerald/40 bg-terminal-emerald/10 text-terminal-emerald'
+                          : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+                      )}
+                    >
+                      {tab.keyNum}
+                    </kbd>
+                    <span>{tab.label}</span>
+                    <span
+                      className={cn(
+                        'rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums',
+                        isActive
+                          ? 'bg-terminal-emerald/15 text-terminal-emerald'
+                          : count > 0
+                            ? 'bg-zinc-900 text-zinc-400'
+                            : 'bg-zinc-900/50 text-zinc-600'
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* TAB 1: RAPPORTER */}
       {activeTab === 'reports' ? (
@@ -826,15 +882,67 @@ export function CompanyTerminalView({
           ) : null}
 
           {reports.length === 0 ? (
-            <div className="rounded-lg border border-terminal-border bg-terminal-panel p-8 text-center">
-              <FileText className="mx-auto h-6 w-6 text-terminal-muted" />
-              <p className="mt-2 text-sm text-zinc-200">
-                Inga {periodMode === 'year' ? 'helårsrapporter' : 'kvartalsrapporter'} tillgängliga.
-              </p>
-              <p className="mt-1 text-xs text-terminal-muted">
-                Prova att växla mellan Kvartal och Helår eller inspektera API-svaret ovan.
-              </p>
-            </div>
+            (() => {
+              const otherTabsWithData = (
+                [
+                  { id: 'ownership' as const, label: 'Fondägande', count: fundOwnership?.pagination?.total ?? fundOwnership?.data?.length ?? 0 },
+                  { id: 'insiders' as const, label: 'Insynshandel', count: insiders?.pagination?.total ?? insiders?.data?.length ?? 0 },
+                  { id: 'shorts' as const, label: 'Blankning', count: shorts?.pagination?.total ?? shorts?.data?.length ?? 0 },
+                  { id: 'calendar' as const, label: 'Kalender', count: calendar?.total ?? calendar?.data?.length ?? 0 },
+                ]
+              ).filter((t) => t.count > 0)
+              const hasOtherPeriod =
+                periodMode === 'quarter' ? annualReports.length > 0 : quarterReports.length > 0
+              return (
+                <div className="rounded-lg border border-terminal-border bg-terminal-panel p-8 text-center">
+                  <FileText className="mx-auto h-6 w-6 text-terminal-muted" />
+                  <p className="mt-2 text-sm font-medium text-zinc-200">
+                    {annualReports.length === 0 && quarterReports.length === 0
+                      ? 'Inga strukturerade finansiella rapporter är indexerade för detta bolag ännu.'
+                      : `Inga ${periodMode === 'year' ? 'helårsrapporter' : 'kvartalsrapporter'} tillgängliga för denna vy.`}
+                  </p>
+                  <p className="mx-auto mt-1 max-w-lg text-xs text-terminal-muted">
+                    {hasOtherPeriod
+                      ? 'Det finns rapporter i det andra periodvalet — klicka nedan för att växla.'
+                      : 'Övriga datamängder (fondägande, insyn, blankning, kalender) visas i flikarna nedan om data finns.'}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    {hasOtherPeriod ? (
+                      <button
+                        type="button"
+                        onClick={() => setPeriodMode(periodMode === 'quarter' ? 'year' : 'quarter')}
+                        className="rounded border border-terminal-emerald/40 bg-terminal-emerald/10 px-3 py-1.5 font-mono text-xs text-terminal-emerald transition hover:bg-terminal-emerald/20"
+                      >
+                        Visa {periodMode === 'quarter' ? `Helår (${annualReports.length})` : `Kvartal (${quarterReports.length})`}
+                      </button>
+                    ) : null}
+                    {otherTabsWithData.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setActiveTab(t.id)}
+                        className="rounded border border-terminal-border bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-terminal-emerald/40 hover:text-terminal-emerald"
+                      >
+                        {t.label} ({t.count})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-4 border-t border-terminal-border pt-4 font-mono text-[11px]">
+                    <Link href="/bolag" className="text-zinc-300 hover:text-terminal-emerald hover:underline">
+                      ← Utforska bolag med full täckning
+                    </Link>
+                    <a
+                      href={borsapiUrl('/dashboard', 'coverage_request', 'borsterminal')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-terminal-emerald hover:underline"
+                    >
+                      Önska rapporttäckning på BörsAPI <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+              )
+            })()
           ) : (
             <>
               {/* Summary KPIs from latest report */}

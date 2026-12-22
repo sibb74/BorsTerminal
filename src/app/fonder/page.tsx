@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 export const revalidate = 21600
 
 export const metadata: Metadata = {
-  title: 'Svenska fonder — NAV, avgifter & innehav | Börsterminal',
+  title: 'Svenska fonder — NAV, avgifter & innehav',
   description:
     'Utforska svenska fonder med NAV-historik, totalavgift, fondförmögenhet (AUM), riskmått och fullständiga innehav från Finansinspektionen via BörsAPI.',
   alternates: {
@@ -34,11 +34,13 @@ interface FonderPageProps {
 const PAGE_SIZE = 50
 const CATEGORY_CHIPS = [
   { label: 'Alla', value: '' },
-  { label: 'Aktiefond', value: 'Aktiefond' },
-  { label: 'Blandfond', value: 'Blandfond' },
-  { label: 'Räntefond', value: 'Räntefond' },
-  { label: 'Indexfond', value: 'Indexfond' },
-  { label: 'Hedgefond', value: 'Hedgefond' },
+  { label: 'Global', value: 'Global' },
+  { label: 'Sverige', value: 'Sverige' },
+  { label: 'USA', value: 'USA' },
+  { label: 'Europa', value: 'Europa' },
+  { label: 'Asien', value: 'Asien' },
+  { label: 'Ränta', value: 'Ränta' },
+  { label: 'Råvaror', value: 'Råvaror' },
 ]
 
 export default async function FonderPage({ searchParams }: FonderPageProps) {

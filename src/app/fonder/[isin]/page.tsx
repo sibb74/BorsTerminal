@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: FundPageProps): Promise<Metad
 
   if (!fund) {
     return {
-      title: `${isin} — Fondterminal | Börsterminal`,
+      title: `${isin} — Fondterminal`,
       description: `NAV-historik, avgifter, riskmått och innehav för fond ${isin} på Börsterminal.`,
       alternates: {
         canonical: `https://borsterminal.se/fonder/${encodeURIComponent(isin)}`,
@@ -36,7 +36,8 @@ export async function generateMetadata({ params }: FundPageProps): Promise<Metad
     }
   }
 
-  const title = `${fund.name} (${fund.isin}) — NAV, avgifter & innehav | Börsterminal`
+  const ogTitle = `${fund.name} (${fund.isin}) — NAV, avgifter & innehav | Börsterminal`
+  const title = `${fund.name} (${fund.isin}) — NAV, avgifter & innehav`
   const description = `Analysera ${fund.name} (${fund.isin}) från ${fund.manager_name}. Se totalavgift, fondförmögenhet (AUM), NAV-utveckling, riskmått och fullständiga innehav via BörsAPI.`
 
   return {
@@ -46,7 +47,7 @@ export async function generateMetadata({ params }: FundPageProps): Promise<Metad
       canonical: `https://borsterminal.se/fonder/${encodeURIComponent(fund.isin)}`,
     },
     openGraph: {
-      title,
+      title: ogTitle,
       description,
       type: 'website',
       url: `https://borsterminal.se/fonder/${encodeURIComponent(fund.isin)}`,

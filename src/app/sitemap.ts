@@ -118,7 +118,11 @@ export default async function sitemap({
   }
 
   if (id === 'companies-se') {
-    const companies = await fetchPaginatedCompanies({ country: 'SE', market: 'all' }, 25)
+    const companies = await fetchPaginatedCompanies(
+      { country: 'SE', market: 'all' },
+      25,
+      (c) => Boolean(c.has_reports && (c.report_count ?? 0) > 0)
+    )
     return companies
       .filter((c) => c.ticker || c.isin)
       .map((c) => ({
@@ -130,7 +134,11 @@ export default async function sitemap({
   }
 
   if (id === 'companies-us') {
-    const companies = await fetchPaginatedCompanies({ country: 'US', market: 'all' }, 10)
+    const companies = await fetchPaginatedCompanies(
+      { country: 'US', market: 'all' },
+      10,
+      (c) => Boolean(c.has_reports && (c.report_count ?? 0) > 0)
+    )
     return companies
       .filter((c) => c.ticker || c.isin)
       .map((c) => ({
@@ -145,7 +153,7 @@ export default async function sitemap({
     const companies = await fetchPaginatedCompanies(
       { include_delisted: true, only_delisted: true },
       20,
-      (c) => !c.is_active
+      (c) => !c.is_active && Boolean(c.has_reports && (c.report_count ?? 0) > 0)
     )
     return companies
       .filter((c) => c.ticker || c.isin)

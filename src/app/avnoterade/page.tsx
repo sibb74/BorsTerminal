@@ -2,16 +2,16 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Archive, ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
 import { ApiInspectButton } from '@/components/inspector/ApiInspectorDrawer'
+import { fetchCompanyCatalog, hasCompanyReports } from '@/lib/company-catalog'
 import { borsapiUrl, formatDate, formatNumber, marketLabel, marketShortLabel } from '@/lib/format'
-import { safeServerApiCall } from '@/lib/server-api'
 import { cn } from '@/lib/utils'
 
 export const revalidate = 86400
 
 export const metadata: Metadata = {
-  title: 'Avnoterade svenska bolag — Data utan survivorship bias | Börsterminal',
+  title: 'Avnoterade svenska bolag — Data utan survivorship bias',
   description:
-    'Historisk databas över 750+ avnoterade svenska börsbolag för kvantitativ analys och backtesting utan survivorship bias. Tillgänglig via Börsterminal och BörsAPI.',
+    'Historisk databas över avnoterade svenska börsbolag för kvantitativ analys och backtesting utan survivorship bias. Tillgänglig via Börsterminal och BörsAPI.',
   alternates: {
     canonical: 'https://borsterminal.se/avnoterade',
   },
@@ -21,6 +21,7 @@ interface AvnoteradePageProps {
   searchParams: Promise<{
     q?: string
     page?: string
+    all?: string
   }>
 }
 
@@ -29,26 +30,29 @@ const PAGE_SIZE = 50
 export default async function AvnoteradePage({ searchParams }: AvnoteradePageProps) {
   const sp = await searchParams
   const q = (sp.q || '').trim()
+  const showAll = sp.all === '1'
   const rawPage = Number.parseInt(sp.page || '1', 10)
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
   const offset = (page - 1) * PAGE_SIZE
 
-  const res = await safeServerApiCall(
-    (client) =>
-      client.listCompanies({
-        include_delisted: true,
-        only_delisted: true,
-        search: q || undefined,
-        limit: PAGE_SIZE,
-        page,
-      }),
-    revalidate
+  const catalog = await fetchCompanyCatalog(
+    {
+      include_delisted: true,
+      only_delisted: true,
+      search: q || undefined,
+    },
+    {
+      maxPages: 8,
+      revalidate,
+      filterFn: (c) => !c.is_active,
+    }
   )
 
-  const rawCompanies = res.result?.data.data ?? []
-  // Defensive filter in case an older API deployment ignores `only_delisted`
-  const companies = rawCompanies.filter((c) => !c.is_active)
-  const total = res.result?.data.total ?? res.result?.data.pagination?.total ?? companies.length
+  const allDelisted = catalog.companies
+  const withReports = allDelisted.filter(hasCompanyReports)
+  const filtered = showAll || q ? allDelisted : withReports
+  const total = filtered.length
+  const companies = filtered.slice(offset, offset + PAGE_SIZE)
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const qsForApi = new URLSearchParams({
@@ -60,9 +64,18 @@ export default async function AvnoteradePage({ searchParams }: AvnoteradePagePro
   if (q) qsForApi.set('search', q)
   const inspectEndpoint = `/api/v1/companies?${qsForApi.toString()}`
 
+  const makeFilterHref = (nextAll: boolean) => {
+    const p = new URLSearchParams()
+    if (q) p.set('q', q)
+    if (nextAll) p.set('all', '1')
+    const str = p.toString()
+    return str ? `/avnoterade?${str}` : '/avnoterade'
+  }
+
   const makePageHref = (targetPage: number) => {
     const p = new URLSearchParams()
     if (q) p.set('q', q)
+    if (showAll) p.set('all', '1')
     if (targetPage > 1) p.set('page', String(targetPage))
     const str = p.toString()
     return str ? `/avnoterade?${str}` : '/avnoterade'
@@ -94,59 +107,93 @@ export default async function AvnoteradePage({ searchParams }: AvnoteradePagePro
               <strong className="text-zinc-100">survivorship bias</strong> — förvärvade, fusionerade och konkursade bolag försvinner ur underlaget, vilket artificiellt blåser upp historisk avkastning.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-terminal-text-secondary">
-              BörsAPI bevarar över <strong className="text-amber-300">750+ avnoterade svenska bolag</strong> med deras historiska tickeralias, ISIN, finansiella rapporter, insynshandel och blankningshistorik så att analytiker och investerare kan räkna på verkliga historiska universum.
+              Som standard visas avnoterade bolag med indexerade <strong className="text-amber-300">historiska rapporter först</strong> ({formatNumber(withReports.length, { decimals: 0 })} bolag). Du kan växla till hela arkivet ({formatNumber(allDelisted.length, { decimals: 0 })} bolag) när som helst.
             </p>
           </div>
           <ApiInspectButton
             endpoint={inspectEndpoint}
             title="Avnoterade bolag — GET /api/v1/companies"
             mcpToolName="search_companies"
-            data={res.result ? { ...res.result.data, data: companies.slice(0, 10) } : null}
-            metaHeaders={res.result?.metaHeaders ?? null}
+            data={{
+              data: companies.slice(0, 10),
+              total: catalog.totalFromApi,
+              with_reports_count: withReports.length,
+              sorted_by: 'report_count_desc',
+            }}
             size="sm"
           />
         </div>
       </header>
 
-      {/* Search */}
-      <form method="GET" action="/avnoterade" className="mt-5 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-terminal-muted" />
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder="Sök avnoterat bolagsnamn, historisk ticker eller ISIN..."
-            className="w-full rounded-md border border-terminal-border bg-terminal-panel py-2 pl-9 pr-3 font-mono text-xs text-terminal-text placeholder:text-terminal-muted focus:border-amber-400 focus:outline-none"
-          />
-        </div>
-        <button
-          type="submit"
-          className="rounded-md bg-amber-500 px-4 py-2 font-mono text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
-        >
-          Sök
-        </button>
-        {q ? (
-          <Link
-            href="/avnoterade"
-            className="rounded-md border border-terminal-border bg-terminal-panel px-3 py-2 font-mono text-xs text-terminal-text-secondary transition hover:text-terminal-text"
+      {/* Search & Coverage toggle */}
+      <section className="mt-5 space-y-3">
+        <form method="GET" action="/avnoterade" className="flex flex-wrap items-center gap-2">
+          {showAll ? <input type="hidden" name="all" value="1" /> : null}
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-terminal-muted" />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder="Sök avnoterat bolagsnamn, historisk ticker eller ISIN..."
+              className="w-full rounded-md border border-terminal-border bg-terminal-panel py-2 pl-9 pr-3 font-mono text-xs text-terminal-text placeholder:text-terminal-muted focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-md bg-amber-500 px-4 py-2 font-mono text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
           >
-            Rensa
-          </Link>
-        ) : null}
-      </form>
+            Sök
+          </button>
+          {q ? (
+            <Link
+              href={makeFilterHref(showAll)}
+              className="rounded-md border border-terminal-border bg-terminal-panel px-3 py-2 font-mono text-xs text-terminal-text-secondary transition hover:text-terminal-text"
+            >
+              Rensa
+            </Link>
+          ) : null}
+        </form>
 
-      {res.unconfigured ? (
+        {!q ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Link
+              href={makeFilterHref(false)}
+              className={cn(
+                'rounded border px-2.5 py-1 font-mono text-[11px] font-medium transition',
+                !showAll
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-terminal-border bg-terminal-panel text-terminal-text-secondary hover:border-zinc-600 hover:text-terminal-text'
+              )}
+            >
+              Med rapporter ({formatNumber(withReports.length, { decimals: 0 })})
+            </Link>
+            <Link
+              href={makeFilterHref(true)}
+              className={cn(
+                'rounded border px-2.5 py-1 font-mono text-[11px] font-medium transition',
+                showAll
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-terminal-border bg-terminal-panel text-terminal-text-secondary hover:border-zinc-600 hover:text-terminal-text'
+              )}
+            >
+              Hela arkivet ({formatNumber(allDelisted.length, { decimals: 0 })})
+            </Link>
+          </div>
+        ) : null}
+      </section>
+
+      {catalog.unconfigured ? (
         <div className="mt-5 rounded-lg border border-amber-500/35 bg-amber-500/10 p-5 text-sm">
           <p className="font-semibold text-amber-300">Server-nyckel saknas i denna miljö</p>
           <p className="mt-1 text-xs text-amber-200/80">
             Ange <code className="rounded bg-zinc-950 px-1.5 py-0.5 font-mono">BORSTERMINAL_SERVICE_KEY</code> för att ladda listan över avnoterade bolag från BörsAPI.
           </p>
         </div>
-      ) : res.error ? (
+      ) : catalog.error ? (
         <div className="mt-5 rounded-lg border border-rose-500/35 bg-rose-500/10 p-5 text-sm text-rose-200">
           <p className="font-semibold">Kunde inte hämta avnoterade bolag</p>
-          <p className="mt-1 font-mono text-xs text-rose-300/90">{res.error}</p>
+          <p className="mt-1 font-mono text-xs text-rose-300/90">{catalog.error}</p>
         </div>
       ) : null}
 
@@ -159,6 +206,7 @@ export default async function AvnoteradePage({ searchParams }: AvnoteradePagePro
               {companies.length > 0 ? `${offset + 1}–${offset + companies.length}` : '0'}
             </span>{' '}
             av <span className="tabular-nums text-zinc-200">{formatNumber(total, { decimals: 0 })}</span> avnoterade bolag
+            {!q && !showAll ? ' · med historiska rapporter' : ''}
           </span>
           <span>
             Sida <span className="tabular-nums text-zinc-200">{page}</span> /{' '}
@@ -182,7 +230,7 @@ export default async function AvnoteradePage({ searchParams }: AvnoteradePagePro
               {companies.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center font-mono text-xs text-terminal-muted">
-                    {res.unconfigured
+                    {catalog.unconfigured
                       ? 'Konfigurera API-nyckel för att visa arkivet.'
                       : 'Inga avnoterade bolag matchade sökningen.'}
                   </td>

@@ -114,7 +114,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
 
             {/* GitHub Link */}
             <a
-              href="https://github.com/borsapi/borsterminal"
+              href="https://github.com/sibb74/BorsTerminal"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Börsterminal på GitHub"

@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: CompanyPageProps): Promise<Me
 
   if (!company) {
     return {
-      title: `${ticker} — Bolagsterminal | Börsterminal`,
+      title: `${ticker} — Bolagsterminal`,
       description: `Rapporter, fondägande, insynshandel, blankning och finansiell kalender för ${ticker} på Börsterminal.`,
       alternates: {
         canonical: `https://borsterminal.se/bolag/${encodeURIComponent(ticker)}`,
@@ -39,7 +39,8 @@ export async function generateMetadata({ params }: CompanyPageProps): Promise<Me
   const displayTicker = company.ticker || company.isin || ticker
   const market = marketLabel(company.market)
   const delistedSuffix = !company.is_active ? ' (avnoterat)' : ''
-  const title = `${company.name} (${displayTicker})${delistedSuffix} — Rapporter, fondägande, insyn & blankning | Börsterminal`
+  const ogTitle = `${company.name} (${displayTicker})${delistedSuffix} — Rapporter, fondägande, insyn & blankning | Börsterminal`
+  const title = `${company.name} (${displayTicker})${delistedSuffix} — Rapporter, fondägande, insyn & blankning`
   const description = company.is_active
     ? `Följ ${company.name} (${displayTicker}) på ${market}. Se strukturerade kvartals- och årsrapporter (RR/BR/KA), fondägande, insynshandel, blankning och finansiell kalender via BörsAPI.`
     : `${company.name} (${displayTicker}) är ett avnoterat bolag från ${market}. Historiska rapporter, insynshandel och ägarunderlag utan survivorship bias via BörsAPI.`
@@ -51,7 +52,7 @@ export async function generateMetadata({ params }: CompanyPageProps): Promise<Me
       canonical: `https://borsterminal.se/bolag/${encodeURIComponent(displayTicker)}`,
     },
     openGraph: {
-      title,
+      title: ogTitle,
       description,
       type: 'website',
       url: `https://borsterminal.se/bolag/${encodeURIComponent(displayTicker)}`,

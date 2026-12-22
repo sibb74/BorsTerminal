@@ -35,8 +35,8 @@ flowchart LR
 ### 1. Klona & installera
 
 ```bash
-git clone https://github.com/borsapi/borsterminal.git
-cd borsterminal
+git clone https://github.com/sibb74/BorsTerminal.git
+cd BorsTerminal
 npm install
 ```
 
@@ -86,7 +86,7 @@ npm run dev
 
 ## Deploy till Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fborsapi%2Fborsterminal&env=BORSTERMINAL_SERVICE_KEY,NEXT_PUBLIC_SITE_URL)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fsibb74%2FBorsTerminal&env=BORSTERMINAL_SERVICE_KEY,NEXT_PUBLIC_SITE_URL)
 
 | Variabel | Krävs | Beskrivning |
 | :--- | :---: | :--- |

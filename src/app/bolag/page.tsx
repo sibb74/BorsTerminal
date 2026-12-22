@@ -3,6 +3,11 @@ import Link from 'next/link'
 import { Archive, Building2, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
 import { ApiInspectButton } from '@/components/inspector/ApiInspectorDrawer'
 import {
+  fetchCompanyCatalog,
+  hasCompanyReports,
+  sortCompaniesByCoverage,
+} from '@/lib/company-catalog'
+import {
   borsapiUrl,
   formatNumber,
   isSandboxCompany,
@@ -15,7 +20,7 @@ import { cn } from '@/lib/utils'
 export const revalidate = 21600
 
 export const metadata: Metadata = {
-  title: 'Bolagskatalog — Svenska & S&P 500-bolag | Börsterminal',
+  title: 'Bolagskatalog — Svenska & S&P 500-bolag',
   description:
     'Utforska svenska börsbolag på Nasdaq Stockholm, First North, Spotlight, NGM Nordic SME samt S&P 500. Sök på namn, ticker eller ISIN med direktåtkomst till rapporter, fondägande, insynshandel och blankning.',
   alternates: {
@@ -29,6 +34,7 @@ interface BolagPageProps {
     market?: string
     country?: string
     page?: string
+    all?: string
   }>
 }
 
@@ -45,29 +51,73 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
   const q = (sp.q || '').trim()
   const market = (sp.market || '').trim().toUpperCase()
   const country = (sp.country || '').trim().toUpperCase()
+  const showAll = sp.all === '1'
   const rawPage = Number.parseInt(sp.page || '1', 10)
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
   const offset = (page - 1) * PAGE_SIZE
 
-  // Default to Swedish companies when neither market nor country filter is explicitly selected
-  const effectiveCountry = market ? undefined : country || 'SE'
-  const effectiveMarket = market || undefined
+  // Default to Nasdaq Stockholm (XSTO) when browsing without explicit filters (~97% report coverage)
+  const hasExplicitScope = Boolean(q || market || country)
+  const effectiveMarket = market || (!hasExplicitScope ? 'XSTO' : undefined)
+  const effectiveCountry = effectiveMarket ? undefined : country || (q ? undefined : 'SE')
 
-  const queryParams = {
-    search: q || undefined,
-    market: effectiveMarket,
-    country: effectiveCountry,
-    limit: PAGE_SIZE,
-    offset,
+  let companies = [] as Awaited<ReturnType<typeof fetchCompanyCatalog>>['companies']
+  let total = 0
+  let totalInScope = 0
+  let coveredInScope = 0
+  let unconfigured = false
+  let error: string | null = null
+  let inspectData: unknown = null
+  let inspectMetaHeaders = null
+
+  if (q) {
+    const res = await safeServerApiCall(
+      (client) =>
+        client.listCompanies({
+          search: q,
+          market: effectiveMarket,
+          country: effectiveCountry,
+          limit: PAGE_SIZE,
+          offset,
+        }),
+      revalidate
+    )
+    const raw = res.result?.data.data ?? []
+    companies = sortCompaniesByCoverage(raw)
+    total = res.result?.data.total ?? res.result?.data.pagination?.total ?? raw.length
+    totalInScope = total
+    coveredInScope = raw.filter(hasCompanyReports).length
+    unconfigured = res.unconfigured
+    error = res.error
+    inspectData = res.result ? { ...res.result.data, data: companies.slice(0, 10) } : null
+    inspectMetaHeaders = res.result?.metaHeaders ?? null
+  } else {
+    const maxPages = effectiveCountry === 'SE' || effectiveCountry === 'US' ? 10 : 5
+    const catalog = await fetchCompanyCatalog(
+      {
+        market: effectiveMarket,
+        country: effectiveCountry,
+      },
+      { maxPages, revalidate }
+    )
+    unconfigured = catalog.unconfigured
+    error = catalog.error
+    totalInScope = catalog.companies.length
+    const covered = catalog.companies.filter(hasCompanyReports)
+    coveredInScope = covered.length
+
+    const filtered = showAll ? catalog.companies : covered
+    total = filtered.length
+    companies = filtered.slice(offset, offset + PAGE_SIZE)
+    inspectData = {
+      data: companies.slice(0, 10),
+      total: catalog.totalFromApi,
+      filtered_total: total,
+      sorted_by: 'report_count_desc',
+    }
   }
 
-  const res = await safeServerApiCall(
-    (client) => client.listCompanies(queryParams),
-    revalidate
-  )
-
-  const companies = res.result?.data.data ?? []
-  const total = res.result?.data.total ?? res.result?.data.pagination?.total ?? 0
+  const missingReportsCount = Math.max(0, totalInScope - coveredInScope)
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const qsForApi = new URLSearchParams()
@@ -78,11 +128,12 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
   qsForApi.set('offset', String(offset))
   const inspectEndpoint = `/api/v1/companies?${qsForApi.toString()}`
 
-  const makeFilterHref = (nextMarket?: string, nextCountry?: string) => {
+  const makeFilterHref = (nextMarket?: string, nextCountry?: string, nextAll?: boolean) => {
     const p = new URLSearchParams()
     if (q) p.set('q', q)
     if (nextMarket) p.set('market', nextMarket)
     if (nextCountry) p.set('country', nextCountry)
+    if (nextAll) p.set('all', '1')
     const str = p.toString()
     return str ? `/bolag?${str}` : '/bolag'
   }
@@ -92,6 +143,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
     if (q) p.set('q', q)
     if (market) p.set('market', market)
     if (country) p.set('country', country)
+    if (showAll) p.set('all', '1')
     if (targetPage > 1) p.set('page', String(targetPage))
     const str = p.toString()
     return str ? `/bolag?${str}` : '/bolag'
@@ -99,33 +151,33 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
 
   const chips: FilterChip[] = [
     {
-      label: 'Alla SE',
-      href: makeFilterHref(undefined, undefined),
-      active: !effectiveMarket && effectiveCountry === 'SE',
-    },
-    {
       label: 'Nasdaq Stockholm',
-      href: makeFilterHref('XSTO', undefined),
+      href: makeFilterHref('XSTO', undefined, showAll),
       active: effectiveMarket === 'XSTO',
     },
     {
       label: 'First North',
-      href: makeFilterHref('FNSE', undefined),
+      href: makeFilterHref('FNSE', undefined, showAll),
       active: effectiveMarket === 'FNSE',
     },
     {
       label: 'Spotlight',
-      href: makeFilterHref('XSAT', undefined),
+      href: makeFilterHref('XSAT', undefined, showAll),
       active: effectiveMarket === 'XSAT',
     },
     {
       label: 'Nordic SME',
-      href: makeFilterHref('NGM', undefined),
-      active: effectiveMarket === 'NGM',
+      href: makeFilterHref('NSME', undefined, showAll),
+      active: effectiveMarket === 'NSME',
+    },
+    {
+      label: 'Alla SE',
+      href: makeFilterHref(undefined, 'SE', showAll),
+      active: !effectiveMarket && effectiveCountry === 'SE',
     },
     {
       label: 'S&P 500 / US',
-      href: makeFilterHref(undefined, 'US'),
+      href: makeFilterHref(undefined, 'US', showAll),
       active: !effectiveMarket && effectiveCountry === 'US',
     },
   ]
@@ -142,7 +194,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
             Börsnoterade bolag
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-terminal-text-secondary">
-            Strukturerad finansiell data för svenska och amerikanska bolag. Klicka på valfritt bolag för att granska rapporter, fondägande, insynshandel, blankning och kalender.
+            Strukturerad finansiell data för svenska och amerikanska bolag. Listan visar bolag med fullständig rapporttäckning först — sortering efter antal rapporter.
           </p>
         </div>
 
@@ -152,14 +204,14 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
             className="inline-flex items-center gap-1.5 rounded border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 font-mono text-xs text-amber-300 transition hover:bg-amber-500/20"
           >
             <Archive className="h-3.5 w-3.5" />
-            Avnoterade (750+)
+            Avnoterade
           </Link>
           <ApiInspectButton
             endpoint={inspectEndpoint}
             title="Bolagskatalog — GET /api/v1/companies"
             mcpToolName="search_companies"
-            data={res.result ? { ...res.result.data, data: companies.slice(0, 10) } : null}
-            metaHeaders={res.result?.metaHeaders ?? null}
+            data={inspectData}
+            metaHeaders={inspectMetaHeaders}
             size="sm"
           />
         </div>
@@ -170,6 +222,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
         <form method="GET" action="/bolag" className="flex flex-wrap items-center gap-2">
           {market ? <input type="hidden" name="market" value={market} /> : null}
           {!market && country ? <input type="hidden" name="country" value={country} /> : null}
+          {showAll ? <input type="hidden" name="all" value="1" /> : null}
           <div className="relative flex-1 min-w-[220px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-terminal-muted" />
             <input
@@ -188,7 +241,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
           </button>
           {q ? (
             <Link
-              href={makeFilterHref(effectiveMarket, effectiveCountry === 'SE' ? undefined : effectiveCountry)}
+              href={makeFilterHref(market || undefined, market ? undefined : country || undefined, showAll)}
               className="rounded-md border border-terminal-border bg-terminal-panel px-3 py-2 font-mono text-xs text-terminal-text-secondary transition hover:text-terminal-text"
             >
               Rensa
@@ -196,26 +249,44 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
           ) : null}
         </form>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {chips.map((chip) => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {chips.map((chip) => (
+              <Link
+                key={chip.label}
+                href={chip.href}
+                className={cn(
+                  'rounded border px-2.5 py-1 font-mono text-[11px] font-medium transition',
+                  chip.active
+                    ? 'border-terminal-emerald/50 bg-terminal-emerald/15 text-terminal-emerald'
+                    : 'border-terminal-border bg-terminal-panel text-terminal-text-secondary hover:border-zinc-600 hover:text-terminal-text'
+                )}
+              >
+                {chip.label}
+              </Link>
+            ))}
+          </div>
+
+          {!q && missingReportsCount > 0 ? (
             <Link
-              key={chip.label}
-              href={chip.href}
+              href={makeFilterHref(effectiveMarket, effectiveCountry, !showAll)}
               className={cn(
-                'rounded border px-2.5 py-1 font-mono text-[11px] font-medium transition',
-                chip.active
-                  ? 'border-terminal-emerald/50 bg-terminal-emerald/15 text-terminal-emerald'
-                  : 'border-terminal-border bg-terminal-panel text-terminal-text-secondary hover:border-zinc-600 hover:text-terminal-text'
+                'rounded border px-2.5 py-1 font-mono text-[11px] transition',
+                showAll
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/20'
+                  : 'border-terminal-border bg-terminal-panel text-terminal-muted hover:border-zinc-600 hover:text-zinc-200'
               )}
             >
-              {chip.label}
+              {showAll
+                ? `Dölj bolag utan rapporter (${missingReportsCount})`
+                : `Visa även bolag utan rapporter (${missingReportsCount})`}
             </Link>
-          ))}
+          ) : null}
         </div>
       </section>
 
       {/* Unconfigured or error banner */}
-      {res.unconfigured ? (
+      {unconfigured ? (
         <div className="mt-6 rounded-lg border border-amber-500/35 bg-amber-500/10 p-5 text-sm">
           <p className="font-semibold text-amber-300">Server-nyckel saknas i denna miljö</p>
           <p className="mt-1 text-xs text-amber-200/80">
@@ -230,10 +301,10 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
             .
           </p>
         </div>
-      ) : res.error ? (
+      ) : error ? (
         <div className="mt-6 rounded-lg border border-rose-500/35 bg-rose-500/10 p-5 text-sm text-rose-200">
           <p className="font-semibold">Kunde inte hämta bolagslistan från BörsAPI</p>
-          <p className="mt-1 font-mono text-xs text-rose-300/90">{res.error}</p>
+          <p className="mt-1 font-mono text-xs text-rose-300/90">{error}</p>
         </div>
       ) : null}
 
@@ -247,6 +318,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
             </span>{' '}
             av <span className="tabular-nums text-zinc-200">{formatNumber(total, { decimals: 0 })}</span> bolag
             {effectiveMarket ? ` · ${marketLabel(effectiveMarket)}` : effectiveCountry ? ` · ${effectiveCountry}` : ''}
+            {!q && !showAll ? ' · med rapporter' : ''}
           </span>
           <span>
             Sida <span className="tabular-nums text-zinc-200">{page}</span> /{' '}
@@ -270,7 +342,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
               {companies.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center font-mono text-xs text-terminal-muted">
-                    {res.unconfigured
+                    {unconfigured
                       ? 'Konfigurera API-nyckel för att se hela katalogen.'
                       : 'Inga bolag matchade din sökning.'}
                   </td>
