@@ -6,7 +6,7 @@ import {
   getSwedishMarketCatalog,
   getUsCatalog,
   hasCompanyReports,
-  sortCompaniesByCoverage,
+  searchCachedCatalog,
 } from '@/lib/company-catalog'
 import {
   borsapiUrl,
@@ -15,7 +15,6 @@ import {
   marketLabel,
   marketShortLabel,
 } from '@/lib/format'
-import { safeServerApiCall } from '@/lib/server-api'
 import { cn } from '@/lib/utils'
 
 export const revalidate = 21600
@@ -72,26 +71,24 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
   let inspectMetaHeaders = null
 
   if (q) {
-    const res = await safeServerApiCall(
-      (client) =>
-        client.listCompanies({
-          search: q,
-          market: effectiveMarket,
-          country: effectiveCountry,
-          limit: PAGE_SIZE,
-          offset,
-        }),
-      revalidate
-    )
-    const raw = res.result?.data.data ?? []
-    companies = sortCompaniesByCoverage(raw)
-    total = res.result?.data.total ?? res.result?.data.pagination?.total ?? raw.length
-    totalInScope = total
-    coveredInScope = raw.filter(hasCompanyReports).length
-    unconfigured = res.unconfigured
-    error = res.error
-    inspectData = res.result ? { ...res.result.data, data: companies.slice(0, 10) } : null
-    inspectMetaHeaders = res.result?.metaHeaders ?? null
+    const searchRes = await searchCachedCatalog(q, {
+      companyLimit: 500,
+      fundLimit: 0,
+      market: effectiveMarket,
+      country: effectiveCountry,
+      includeDelisted: false,
+    })
+    totalInScope = searchRes.totalCompanies
+    coveredInScope = searchRes.companies.filter(hasCompanyReports).length
+    total = searchRes.totalCompanies
+    companies = searchRes.companies.slice(offset, offset + PAGE_SIZE)
+    unconfigured = searchRes.unconfigured
+    inspectData = {
+      data: companies.slice(0, 10),
+      total,
+      cached: true,
+    }
+    inspectMetaHeaders = null
   } else {
     const catalog =
       effectiveCountry === 'US'

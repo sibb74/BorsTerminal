@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink, Terminal } from 'lucide-react'
 import { FundTerminalView } from '@/components/panels/FundTerminalView'
-import { borsapiUrl } from '@/lib/format'
+import { borsapiUrl, safeJsonLd } from '@/lib/format'
 import { safeServerApiCall } from '@/lib/server-api'
 
 export const revalidate = 21600
@@ -191,7 +191,7 @@ export default async function FundDetailPage({ params }: FundPageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+          __html: safeJsonLd(jsonLd),
         }}
       />
       <FundTerminalView

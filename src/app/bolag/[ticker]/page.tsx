@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink, Terminal } from 'lucide-react'
 import { CompanyTerminalView } from '@/components/panels/CompanyTerminalView'
-import { borsapiUrl, marketLabel } from '@/lib/format'
+import { borsapiUrl, marketLabel, safeJsonLd } from '@/lib/format'
 import { safeServerApiCall } from '@/lib/server-api'
 
 export const revalidate = 21600
@@ -239,7 +239,7 @@ export default async function CompanyDetailPage({ params }: CompanyPageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+          __html: safeJsonLd(jsonLd),
         }}
       />
       <CompanyTerminalView

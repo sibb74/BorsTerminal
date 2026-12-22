@@ -39,6 +39,7 @@ import {
   formatSEK,
   isSandboxFund,
   marketShortLabel,
+  safeExternalUrl,
 } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -242,9 +243,9 @@ export function FundTerminalView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {fund.kid_url ? (
+            {safeExternalUrl(fund.kid_url) ? (
               <a
-                href={fund.kid_url}
+                href={safeExternalUrl(fund.kid_url)!}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded border border-terminal-border bg-zinc-900 px-3 py-1.5 font-mono text-xs font-medium text-zinc-200 transition hover:border-terminal-emerald/50 hover:text-terminal-emerald"

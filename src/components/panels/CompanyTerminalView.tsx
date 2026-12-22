@@ -53,6 +53,7 @@ import {
   formatSEK,
   isSandboxCompany,
   marketLabel,
+  safeExternalUrl,
 } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -1146,21 +1147,24 @@ export function CompanyTerminalView({
                           >
                             <div className="flex flex-col items-end gap-0.5">
                               <span>{r.period}</span>
-                              {r.downloaded_url ? (
-                                <a
-                                  href={r.downloaded_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-0.5 text-[10px] font-normal text-terminal-emerald hover:underline"
-                                  title="Öppna källrapport"
-                                >
-                                  PDF <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
-                              ) : (
-                                <span className="text-[10px] font-normal text-terminal-muted">
-                                  {formatDate(r.report_date).slice(2)}
-                                </span>
-                              )}
+                              {(() => {
+                                const safeUrl = safeExternalUrl(r.downloaded_url)
+                                return safeUrl ? (
+                                  <a
+                                    href={safeUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-0.5 text-[10px] font-normal text-terminal-emerald hover:underline"
+                                    title="Öppna källrapport"
+                                  >
+                                    PDF <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                ) : (
+                                  <span className="text-[10px] font-normal text-terminal-muted">
+                                    {formatDate(r.report_date).slice(2)}
+                                  </span>
+                                )
+                              })()}
                             </div>
                           </th>
                         ))}

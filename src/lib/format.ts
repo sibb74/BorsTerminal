@@ -226,3 +226,26 @@ export function borsapiUrl(
   url.searchParams.set('utm_campaign', campaign)
   return url.toString()
 }
+
+/**
+ * Serialize JSON-LD safely for inline `<script>` tags by escaping `<`.
+ */
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
+/**
+ * Validate external URLs before placing them in anchor `href` attributes.
+ */
+export function safeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw.trim())
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString()
+    }
+    return null
+  } catch {
+    return null
+  }
+}

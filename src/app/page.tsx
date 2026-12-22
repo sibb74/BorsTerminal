@@ -21,6 +21,7 @@ import {
   formatDate,
   formatPercent,
   marketShortLabel,
+  safeJsonLd,
 } from '@/lib/format'
 import { isServerApiConfigured, safeServerApiCall } from '@/lib/server-api'
 import { cn } from '@/lib/utils'
@@ -178,7 +179,7 @@ export default async function HomePage() {
     <div className="space-y-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       {/* Hero Section */}
