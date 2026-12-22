@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { Archive, Building2, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
 import { ApiInspectButton } from '@/components/inspector/ApiInspectorDrawer'
 import {
-  fetchCompanyCatalog,
+  getSwedishMarketCatalog,
+  getUsCatalog,
   hasCompanyReports,
   sortCompaniesByCoverage,
 } from '@/lib/company-catalog'
@@ -61,7 +62,7 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
   const effectiveMarket = market || (!hasExplicitScope ? 'XSTO' : undefined)
   const effectiveCountry = effectiveMarket ? undefined : country || (q ? undefined : 'SE')
 
-  let companies = [] as Awaited<ReturnType<typeof fetchCompanyCatalog>>['companies']
+  let companies = [] as Awaited<ReturnType<typeof getSwedishMarketCatalog>>['companies']
   let total = 0
   let totalInScope = 0
   let coveredInScope = 0
@@ -92,14 +93,10 @@ export default async function BolagPage({ searchParams }: BolagPageProps) {
     inspectData = res.result ? { ...res.result.data, data: companies.slice(0, 10) } : null
     inspectMetaHeaders = res.result?.metaHeaders ?? null
   } else {
-    const maxPages = effectiveCountry === 'SE' || effectiveCountry === 'US' ? 10 : 5
-    const catalog = await fetchCompanyCatalog(
-      {
-        market: effectiveMarket,
-        country: effectiveCountry,
-      },
-      { maxPages, revalidate }
-    )
+    const catalog =
+      effectiveCountry === 'US'
+        ? await getUsCatalog()
+        : await getSwedishMarketCatalog(effectiveMarket)
     unconfigured = catalog.unconfigured
     error = catalog.error
     totalInScope = catalog.companies.length

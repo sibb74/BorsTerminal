@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Archive, ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
 import { ApiInspectButton } from '@/components/inspector/ApiInspectorDrawer'
-import { fetchCompanyCatalog, hasCompanyReports } from '@/lib/company-catalog'
+import { getDelistedCatalog, hasCompanyReports } from '@/lib/company-catalog'
 import { borsapiUrl, formatDate, formatNumber, marketLabel, marketShortLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -35,18 +35,7 @@ export default async function AvnoteradePage({ searchParams }: AvnoteradePagePro
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
   const offset = (page - 1) * PAGE_SIZE
 
-  const catalog = await fetchCompanyCatalog(
-    {
-      include_delisted: true,
-      only_delisted: true,
-      search: q || undefined,
-    },
-    {
-      maxPages: 8,
-      revalidate,
-      filterFn: (c) => !c.is_active,
-    }
-  )
+  const catalog = await getDelistedCatalog(q)
 
   const allDelisted = catalog.companies
   const withReports = allDelisted.filter(hasCompanyReports)
