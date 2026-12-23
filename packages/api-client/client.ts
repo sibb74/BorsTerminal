@@ -1,6 +1,7 @@
 import type {
   ApiResult,
   ApiSnippets,
+  BulkReportsResponse,
   CalendarResponse,
   CompaniesResponse,
   CompanyCalendarResponse,
@@ -14,6 +15,7 @@ import type {
   FundsResponse,
   InsiderTransactionsResponse,
   ListCalendarParams,
+  ListBulkReportsParams,
   ListCompaniesParams,
   ListCompanyCalendarParams,
   ListCompanyFundOwnershipParams,
@@ -168,6 +170,11 @@ export function createBorsApiClient(config: BorsApiClientConfig = {}) {
     /** GET /api/v1/companies/:id */
     getCompany(id: string) {
       return request<CompanyDetail>(`/api/v1/companies/${encodeURIComponent(id)}`)
+    },
+
+    /** GET /api/v1/reports */
+    listReports(params?: ListBulkReportsParams) {
+      return request<BulkReportsResponse>('/api/v1/reports', params as QueryParams)
     },
 
     /** GET /api/v1/companies/:id/reports */

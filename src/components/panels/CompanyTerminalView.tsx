@@ -21,6 +21,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  GitCompareArrows,
   KeyRound,
   Loader2,
   Lock,
@@ -667,6 +668,13 @@ export function CompanyTerminalView({
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href={`/jamfor?t=${encodeURIComponent(identifier)},${identifier.toUpperCase() === 'VOLV-B' ? 'SKF-B' : 'VOLV-B'}`}
+              className="inline-flex items-center gap-1.5 rounded border border-terminal-border bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-zinc-200 transition hover:border-terminal-emerald/50 hover:text-terminal-emerald"
+            >
+              <GitCompareArrows className="h-3.5 w-3.5" />
+              <span>Jämför</span>
+            </Link>
             <ApiInspectButton
               endpoint={`/api/v1/companies/${encodeURIComponent(identifier)}`}
               title={`${company.name} — Bolagsinfo`}

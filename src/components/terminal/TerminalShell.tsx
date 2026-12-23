@@ -11,6 +11,8 @@ import { openCommandPalette } from './CommandPalette'
 
 const NAV_LINKS = [
   { href: '/bolag', label: 'Bolag' },
+  { href: '/screener', label: 'Screener' },
+  { href: '/jamfor', label: 'Jämför' },
   { href: '/avnoterade', label: 'Avnoterade' },
   { href: '/fonder', label: 'Fonder' },
   { href: '/kalender', label: 'Kalender' },

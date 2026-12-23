@@ -242,6 +242,27 @@ export interface CompanyReportsResponse {
   meta: DataDelayMeta
 }
 
+export interface BulkReportsResponse {
+  data: FinancialReport[]
+  pagination: Pagination
+  meta: DataDelayMeta
+}
+
+export interface ListBulkReportsParams {
+  report_type?: ReportType
+  entity_type?: EntityType
+  period_type?: PeriodType
+  from_year?: number
+  to_year?: number
+  from?: string
+  to?: string
+  since?: string
+  limit?: number
+  offset?: number
+  sort?: 'report_date' | 'created_at' | 'period'
+  order?: SortOrder
+}
+
 export interface ListCompanyReportsParams {
   report_type?: ReportType
   entity_type?: EntityType

@@ -5,6 +5,8 @@ import { getServerApiClient, isServerApiConfigured } from '@/lib/server-api'
 const STATIC_ROUTES = [
   { path: '/', priority: 1.0, changeFrequency: 'daily' as const },
   { path: '/bolag', priority: 0.9, changeFrequency: 'daily' as const },
+  { path: '/screener', priority: 0.9, changeFrequency: 'daily' as const },
+  { path: '/jamfor', priority: 0.85, changeFrequency: 'weekly' as const },
   { path: '/avnoterade', priority: 0.85, changeFrequency: 'weekly' as const },
   { path: '/fonder', priority: 0.9, changeFrequency: 'daily' as const },
   { path: '/kalender', priority: 0.9, changeFrequency: 'daily' as const },

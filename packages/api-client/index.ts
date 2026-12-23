@@ -10,6 +10,7 @@ export {
 export type {
   ApiResult,
   ApiSnippets,
+  BulkReportsResponse,
   CalendarEvent,
   CalendarResponse,
   CompaniesResponse,
@@ -36,6 +37,7 @@ export type {
   FundsResponse,
   InsiderTransaction,
   InsiderTransactionsResponse,
+  ListBulkReportsParams,
   ListCalendarParams,
   ListCompaniesParams,
   ListCompanyCalendarParams,

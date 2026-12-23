@@ -9,11 +9,13 @@ import {
   Archive,
   Building2,
   Calendar,
+  GitCompareArrows,
   Info,
   KeyRound,
   Loader2,
   PieChart,
   Search,
+  SlidersHorizontal,
   Sparkles,
   TrendingDown,
 } from 'lucide-react'
@@ -38,6 +40,8 @@ function isEditableElement(target: EventTarget | null): boolean {
 
 const NAV_COMMANDS = [
   { label: 'Bolagslistan', href: '/bolag', shortcut: 'G B', icon: Building2 },
+  { label: 'Aktiescreener', href: '/screener', shortcut: 'G S', icon: SlidersHorizontal },
+  { label: 'Jämför bolag', href: '/jamfor', shortcut: 'G J', icon: GitCompareArrows },
   { label: 'Avnoterade bolag', href: '/avnoterade', shortcut: 'G A', icon: Archive },
   { label: 'Fonder & innehav', href: '/fonder', shortcut: 'G F', icon: PieChart },
   { label: 'Rapportkalender', href: '/kalender', shortcut: 'G K', icon: Calendar },
@@ -113,6 +117,8 @@ export function CommandPalette() {
         const routes: Record<string, string> = {
           k: '/kalender',
           b: '/bolag',
+          s: '/screener',
+          j: '/jamfor',
           i: '/insynshandel',
           f: '/fonder',
           a: '/avnoterade',
