@@ -16,6 +16,7 @@ const NAV_LINKS = [
   { href: '/kalender', label: 'Kalender' },
   { href: '/insynshandel', label: 'Insyn' },
   { href: '/blankning', label: 'Blankning' },
+  { href: '/om', label: 'Om' },
 ]
 
 export function TerminalShell({ children }: { children: ReactNode }) {
@@ -125,7 +126,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
 
             {/* Primary CTA */}
             <a
-              href={borsapiUrl('/pricing', 'topbar', 'borsterminal')}
+              href={borsapiUrl('/#priser', 'topbar', 'borsterminal')}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden h-7 items-center gap-1 rounded bg-terminal-emerald px-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 md:inline-flex"
@@ -186,6 +187,13 @@ export function TerminalShell({ children }: { children: ReactNode }) {
                 BörsAPI
               </a>
             </span>
+            <span className="text-terminal-border">·</span>
+            <Link
+              href="/om"
+              className="transition hover:text-terminal-text"
+            >
+              Om Börsterminal
+            </Link>
             <span className="text-terminal-border">·</span>
             <a
               href={borsapiUrl('/documentation', 'footer', 'borsterminal')}

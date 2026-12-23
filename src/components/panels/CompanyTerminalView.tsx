@@ -233,9 +233,9 @@ function ChartTooltip({
 }
 
 function pickDefaultPeriod(quarter: FinancialReport[], annual: FinancialReport[]): PeriodToggle {
-  if (quarter.length > 0) return 'quarter'
   if (annual.length > 0) return 'year'
-  return 'quarter'
+  if (quarter.length > 0) return 'quarter'
+  return 'year'
 }
 
 function pickDefaultTab(
@@ -793,18 +793,6 @@ export function CompanyTerminalView({
             <div className="inline-flex rounded-md border border-terminal-border bg-terminal-panel p-0.5">
               <button
                 type="button"
-                onClick={() => setPeriodMode('quarter')}
-                className={cn(
-                  'rounded px-3 py-1.5 font-mono text-xs font-medium transition',
-                  periodMode === 'quarter'
-                    ? 'bg-zinc-800 text-terminal-emerald'
-                    : 'text-terminal-text-secondary hover:text-terminal-text'
-                )}
-              >
-                Kvartal ({quarterReports.length})
-              </button>
-              <button
-                type="button"
                 onClick={() => setPeriodMode('year')}
                 className={cn(
                   'rounded px-3 py-1.5 font-mono text-xs font-medium transition',
@@ -814,6 +802,18 @@ export function CompanyTerminalView({
                 )}
               >
                 Helår ({annualReports.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriodMode('quarter')}
+                className={cn(
+                  'rounded px-3 py-1.5 font-mono text-xs font-medium transition',
+                  periodMode === 'quarter'
+                    ? 'bg-zinc-800 text-terminal-emerald'
+                    : 'text-terminal-text-secondary hover:text-terminal-text'
+                )}
+              >
+                Kvartal ({quarterReports.length})
               </button>
             </div>
 
@@ -871,7 +871,7 @@ export function CompanyTerminalView({
                   Anslut API-nyckel
                 </button>
                 <a
-                  href={borsapiUrl('/pricing', 'csv_export', 'borsterminal')}
+                  href={borsapiUrl('/#priser', 'csv_export', 'borsterminal')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-mono text-[11px] text-terminal-emerald hover:underline"

@@ -245,7 +245,7 @@ export function ByokModal() {
             Saknar du nyckel? Starta en <strong className="text-terminal-text">7 dagars gratis Hobby-test</strong>.
           </div>
           <a
-            href={borsapiUrl('/pricing', 'byok_modal', 'borsterminal')}
+            href={borsapiUrl('/#priser', 'byok_modal', 'borsterminal')}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-md border border-terminal-emerald/40 bg-terminal-emerald/10 px-3 py-1.5 text-xs font-medium text-terminal-emerald transition hover:bg-terminal-emerald/20"

@@ -10,6 +10,7 @@ const STATIC_ROUTES = [
   { path: '/kalender', priority: 0.9, changeFrequency: 'daily' as const },
   { path: '/insynshandel', priority: 0.85, changeFrequency: 'daily' as const },
   { path: '/blankning', priority: 0.85, changeFrequency: 'daily' as const },
+  { path: '/om', priority: 0.7, changeFrequency: 'monthly' as const },
 ]
 
 export async function generateSitemaps() {

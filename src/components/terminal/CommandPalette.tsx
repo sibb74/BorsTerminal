@@ -9,6 +9,7 @@ import {
   Archive,
   Building2,
   Calendar,
+  Info,
   KeyRound,
   Loader2,
   PieChart,
@@ -42,6 +43,7 @@ const NAV_COMMANDS = [
   { label: 'Rapportkalender', href: '/kalender', shortcut: 'G K', icon: Calendar },
   { label: 'Insynshandel', href: '/insynshandel', shortcut: 'G I', icon: Activity },
   { label: 'Blankning', href: '/blankning', shortcut: 'G C', icon: TrendingDown },
+  { label: 'Om Börsterminal', href: '/om', shortcut: 'G O', icon: Info },
 ]
 
 export function CommandPalette() {
@@ -115,6 +117,7 @@ export function CommandPalette() {
           f: '/fonder',
           a: '/avnoterade',
           c: '/blankning',
+          o: '/om',
         }
         const dest = routes[key]
         if (dest) {
