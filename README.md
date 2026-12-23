@@ -1,15 +1,33 @@
 # Börsterminal
 
 **Sveriges öppna börsterminal — direkt i webbläsaren.**  
-En blixtsnabb, tangentbordsstyrd och MIT-licensierad terminal för svensk och nordisk börsdata, driven av [BörsAPI](https://borsapi.se?utm_source=borsterminal&utm_medium=readme&utm_campaign=oss).
+En blixtsnabb, tangentbordsstyrd och MIT-licensierad terminal för svensk och amerikansk börsdata, driven 100 % av [BörsAPI](https://borsapi.se?utm_source=borsterminal&utm_medium=readme&utm_campaign=oss).
 
-- **Live demo:** [https://borsterminal.se](https://borsterminal.se)
+- **Live:** [https://borsterminal.se](https://borsterminal.se)
 - **Datakatalog:** 2 250+ noterade bolag (SE + S&P 500), 750+ avnoterade bolag *(utan survivorship bias)*, ~1 020 fonder, rapportkalender, insynshandel & blankningsregister.
-- **API Inspector:** Varje vy har en inbyggd `API`-knapp med färdig `cURL`, `TypeScript` och **BörsAPI MCP**-anrop.
+- **API Inspector:** Varje vy har en inbyggd `</> API`-knapp med färdig `cURL`, `TypeScript` och **BörsAPI MCP**-anrop.
 
 ---
 
-## Arkitektur
+## Funktioner & vyer
+
+| Rutt | Beskrivning |
+| :--- | :--- |
+| `/` | Startsida med snabbsök (`Cmd+K`) och genvägar till terminalens vyer |
+| `/bolag` | Bolagslistor (Nasdaq Stockholm som standard, First North, Spotlight, Nordic SME & S&P 500) |
+| `/bolag/[ticker]` | Bolagssida med helårsöversikt som standard, kvartal, TTM, insyn, blankning & kalender |
+| `/screener` | Fundamental aktiescreener med filter på börslista, omsättning, marginaler, soliditet, fritt kassaflöde, presets & direktval till jämförelse |
+| `/jamfor` | Jämför 2–4 bolag sida vid sida i nyckeltalsmatris och grafer (t.ex. `/jamfor?t=VOLV-B,SKF-B`) |
+| `/avnoterade` | 750+ avnoterade bolag (`only_delisted=true`) för historiska analyser utan survivorship bias |
+| `/fonder` & `/fonder/[isin]` | ~1 020 svenska och nordiska fonder med avgifter, NAV-historik, innehav & KID-faktablad |
+| `/kalender` | Rapportkalender med kommande delårs- och bokslutskommunikéer |
+| `/insynshandel` | Sökbart insynsregister från Finansinspektionen |
+| `/blankning` | Aktiva publika blankningspositioner (≥ 0,5 %) |
+| `/om` | Om Börsterminal, datakällor och öppen källkod |
+
+---
+
+## Arkitektur & säkerhet
 
 Börsterminal kombinerar snabba, SEO-optimerade serverrenderade sidor (Next.js 15 App Router + ISR) med **BYOK (Bring Your Own Key)** direkt från webbläsaren via CORS mot BörsAPI.
 
@@ -20,13 +38,31 @@ flowchart LR
   API["BörsAPI (borsapi.se/api/v1/*)"]
 
   User -->|"Publik / 30d + Sandbox (0 kvot)"| Next
-  Next -->|"BORSTERMINAL_SERVICE_KEY (server-only)"| API
+  Next -->|"BORSTERMINAL_SERVICE_KEY (server-only, GET/HEAD)"| API
   User -->|"BYOK Realtid (direkt CORS, lokal nyckel)"| API
 ```
 
-- **`BORSTERMINAL_SERVICE_KEY`** lämnar aldrig servern.
-- **BYOK-nycklar** sparas enbart i användarens `localStorage` och anropar BörsAPI direkt utan att passera Börsterminals server.
-- **`packages/api-client`** är en helt ramverksoberoende TypeScript-klient som delas mellan webben och framtida CLI/TUI-verktyg.
+- **Server-only nyckel:** `BORSTERMINAL_SERVICE_KEY` lämnar aldrig servern och är begränsad till läsoperationer (`GET`/`HEAD`).
+- **BYOK i webbläsaren:** Egna API-nycklar sparas enbart i användarens `localStorage` och anropar BörsAPI direkt via CORS utan att passera Börsterminals server.
+- **Caching & snabbsök:** Kataloger och screeningdata cachas med Next.js `unstable_cache`, och `/api/search` söker i minnet utan att trigga live-anrop mot BörsAPI per knapptryckning.
+- **Säkerhetsheaders:** Content-Security-Policy (CSP) och övriga säkerhetsheaders sätts i `next.config.ts`.
+- **Delad API-klient:** `packages/api-client` är en helt ramverksoberoende TypeScript-klient som bara talar med BörsAPI:s publika REST-endpoints.
+
+---
+
+## Projektstruktur
+
+```text
+packages/
+  api-client/          # Ramverksoberoende TypeScript-klient & typer för BörsAPI v1
+src/
+  app/                 # Next.js 15 App Router-sidor, metadata, sitemap & /api/search
+  components/
+    inspector/         # </> API-inspektör (cURL, TypeScript, MCP)
+    panels/            # Bolags-, fond-, screener-, jämför-, insyns- och blankningsvyer
+    terminal/          # Skal, Cmd+K-kommandopalett & BYOK-modal
+  lib/                 # Server-API, caching (company-catalog, screener-data), format & utils
+```
 
 ---
 
@@ -75,11 +111,14 @@ npm run dev
 | `Cmd+K` / `Ctrl+K` / `/` | Öppna snabbsök (bolag, avnoterade, fonder & kommandon) |
 | `K` | Öppna BYOK-modalen (anslut/byt BörsAPI-nyckel) |
 | `G` + `B` | Gå till **Bolagslistan** (`/bolag`) |
+| `G` + `S` | Gå till **Aktiescreener** (`/screener`) |
+| `G` + `J` | Gå till **Jämför bolag** (`/jamfor`) |
 | `G` + `A` | Gå till **Avnoterade bolag** (`/avnoterade`) |
 | `G` + `F` | Gå till **Fonder & innehav** (`/fonder`) |
 | `G` + `K` | Gå till **Rapportkalender** (`/kalender`) |
 | `G` + `I` | Gå till **Insynshandel** (`/insynshandel`) |
 | `G` + `C` | Gå till **Blankning** (`/blankning`) |
+| `G` + `O` | Gå till **Om Börsterminal** (`/om`) |
 | `Esc` | Stäng aktiv modal, drawer eller sökpalett |
 
 ---
@@ -110,11 +149,18 @@ npm run build      # Produktionsbygge
 
 ---
 
-## Roadmap — Fas 2
+## Roadmap
 
 - **`Cmd+J` AI-terminal:** Inbyggd chat-/analyspanel kopplad till `@borsapi/mcp-server` för att ställa frågor direkt mot bolagsrapporter, fonder, insyn och blankning.
 - **`npx borsterminal` CLI / TUI:** Terminalbaserad klient som återanvänder `packages/api-client` för snabba tabeller och skriptbar börsdata direkt i shell.
-- **Utökade jämförelsevyrer & exporter:** Multi-bolagsjämförelse (RR/BR/KA) samt CSV/Parquet-export.
+- **Exporter & bevakningslistor:** CSV/Parquet-export från screener och jämförelsevyn samt lokala bevakningslistor och utökade nyckeltal.
+
+---
+
+## Bidra & säkerhet
+
+- Vill du bidra med buggfixar eller nya funktioner? Se [CONTRIBUTING.md](./CONTRIBUTING.md).
+- Hittat en säkerhetsbrist? Rapportera enligt [SECURITY.md](./SECURITY.md) (skapa inte ett publikt issue).
 
 ---
 
